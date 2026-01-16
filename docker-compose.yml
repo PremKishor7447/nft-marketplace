@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+
+
+  # Database
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: nft_marketplace
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Database GUI
+  pgadmin:
+    image: dpage/pgadmin4
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@admin.com
+      PGADMIN_DEFAULT_PASSWORD: root
+    ports:
+      - "5050:80"
+    depends_on:
+      - postgres
+
+  # Backend API
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - DB_URI=postgres://user:password@postgres:5432/nft_marketplace
+      - WEB3_PROVIDER_URI=https://rpc-testnet-nodes.shidoscan.com
+    depends_on:
+      - postgres
+    volumes:
+      # - ./backend:/app
+      - /app/node_modules
+
+  # Sync Service
+  sync-service:
+    build: 
+      context: ./sync-service
+      dockerfile: Dockerfile
+    environment:
+      - DB_URI=postgres://user:password@postgres:5432/nft_marketplace
+      - WEB3_PROVIDER_URI=https://rpc-testnet-nodes.shidoscan.com
+    depends_on:
+      - postgres
+    volumes:
+      - ./sync-service:/app
+      - /app/node_modules
+      - ./smart-contracts:/smart-contracts # Mount artifacts so service can read addresses
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000" # Vite default is 5173 usually, but we can config. React/CRA is 3000.
+    environment:
+      - VITE_API_URL=http://localhost:4000
+      - VITE_BLOCKCHAIN_URL=https://rpc-testnet-nodes.shidoscan.com
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    stdin_open: true
+
+volumes:
+  postgres_data:
+
